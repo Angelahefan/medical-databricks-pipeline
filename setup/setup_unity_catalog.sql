@@ -6,9 +6,9 @@
 --
 -- Azure-side prerequisites (done 2026-12-13, not SQL):
 --   * Resource group rg-ct-dev1, Azure for Students subscription.
---   * ADLS Gen2 storage account stctdev2026, container ct-dev,
+--   * ADLS Gen2 storage account stctdev2026b, container ct-dev,
 --     hierarchical namespace enabled.
---   * Blob/container soft delete DISABLED on stctdev2026: the DFS endpoint
+--   * Blob/container soft delete DISABLED on stctdev2026b: the DFS endpoint
 --     rejects soft delete (external-location test failed with 409
 --     "This endpoint does not support BlobStorageEvents or SoftDelete").
 --   * Access connector ac-ct-dev (system-assigned managed identity) with
@@ -24,30 +24,30 @@
 -- WITH AZURE_MANAGED_IDENTITY (
 --   ACCESS_CONNECTOR = '/subscriptions/<subscription-id>/resourceGroups/rg-ct-dev1/providers/Microsoft.Databricks/accessConnectors/ac-ct-dev'
 -- )
--- COMMENT 'Managed identity ac-ct-dev for ADLS Gen2 stctdev2026';
+-- COMMENT 'Managed identity ac-ct-dev for ADLS Gen2 stctdev2026b';
 
 -- External location (UI-created 2026-12-13; uncomment to recreate):
 -- CREATE EXTERNAL LOCATION IF NOT EXISTS el_ct_dev
--- URL 'abfss://ct-dev@stctdev2026.dfs.core.windows.net/'
+-- URL 'abfss://ct-dev@stctdev2026b.dfs.core.windows.net/'
 -- WITH (STORAGE CREDENTIAL cred_ct_adls)
 -- COMMENT 'ClinicalTrials pipeline ADLS Gen2 container';
 
 CREATE CATALOG IF NOT EXISTS ct_dev
-MANAGED LOCATION 'abfss://ct-dev@stctdev2026.dfs.core.windows.net/ct_dev'
+MANAGED LOCATION 'abfss://ct-dev@stctdev2026b.dfs.core.windows.net/ct_dev'
 COMMENT 'ClinicalTrials.gov batch pipeline (dev)';
 
 CREATE SCHEMA IF NOT EXISTS ct_dev.bronze
-MANAGED LOCATION 'abfss://ct-dev@stctdev2026.dfs.core.windows.net/bronze'
+MANAGED LOCATION 'abfss://ct-dev@stctdev2026b.dfs.core.windows.net/bronze'
 COMMENT 'Raw API JSON, append-only';
 
 CREATE SCHEMA IF NOT EXISTS ct_dev.silver
-MANAGED LOCATION 'abfss://ct-dev@stctdev2026.dfs.core.windows.net/silver'
+MANAGED LOCATION 'abfss://ct-dev@stctdev2026b.dfs.core.windows.net/silver'
 COMMENT 'Cleaned studies + bridge tables, MERGE on nct_id';
 
 CREATE SCHEMA IF NOT EXISTS ct_dev.gold
-MANAGED LOCATION 'abfss://ct-dev@stctdev2026.dfs.core.windows.net/gold'
+MANAGED LOCATION 'abfss://ct-dev@stctdev2026b.dfs.core.windows.net/gold'
 COMMENT 'Fact trials + aggregates';
 
 CREATE SCHEMA IF NOT EXISTS ct_dev.ops
-MANAGED LOCATION 'abfss://ct-dev@stctdev2026.dfs.core.windows.net/ops'
+MANAGED LOCATION 'abfss://ct-dev@stctdev2026b.dfs.core.windows.net/ops'
 COMMENT 'pipeline_runs, watermarks, quarantine, dq_results, alerts';

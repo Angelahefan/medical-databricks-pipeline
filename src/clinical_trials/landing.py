@@ -4,7 +4,7 @@ Every ingestion run first downloads each API page as a JSON file onto
 ADLS Gen2, then loads Bronze from it (architecture ADR-008). Files use a
 Hive-style date partition (``run_date`` is the Australia/Sydney date):
 
-    abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing/run_date=2026-12-14/page-0001.json
+    abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing/run_date=2026-12-14/page-0001.json
 
 A same-day rerun overwrites that day's page files; duplicate Bronze rows
 from a rerun are absorbed downstream by the Silver MERGE on ``nct_id``.
@@ -16,8 +16,8 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 # Derived from external location el_ct_dev
-# (abfss://ct-dev@stctdev2026.dfs.core.windows.net/).
-DEFAULT_LANDING_BASE = "abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing"
+# (abfss://ct-dev@stctdev2026b.dfs.core.windows.net/).
+DEFAULT_LANDING_BASE = "abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing"
 SYDNEY_TZ = ZoneInfo("Australia/Sydney")
 
 

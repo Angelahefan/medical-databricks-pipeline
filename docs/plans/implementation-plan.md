@@ -31,7 +31,7 @@ method) answered and recorded in `docs/architecture.md`. ✔
 ## Step 1 — Scaffold ✅ (2026-12-13)
 
 Done in Azure/Databricks: resource group `rg-ct-dev1`; ADLS Gen2
-`stctdev2026` + container `ct-dev` (hierarchical namespace on, soft delete
+`stctdev2026b` + container `ct-dev` (hierarchical namespace on, soft delete
 disabled); workspace `dbw-ct-dev` (Premium, Australia East); access
 connector `ac-ct-dev` with Storage Blob Data Contributor; storage credential
 `cred_ct_adls`; external location `el_ct_dev`; catalog `ct_dev` with

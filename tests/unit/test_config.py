@@ -41,9 +41,9 @@ def test_table_and_watermark_names_match_code():
 def test_azure_facts():
     assert CONFIG["azure"]["region"] == "australiaeast"
     assert CONFIG["azure"]["resource_group"] == "rg-ct-dev1"
-    assert CONFIG["azure"]["storage_account"] == "stctdev2026"
+    assert CONFIG["azure"]["storage_account"] == "stctdev2026b"
     assert CONFIG["azure"]["external_location_url"] == (
-        "abfss://ct-dev@stctdev2026.dfs.core.windows.net/"
+        "abfss://ct-dev@stctdev2026b.dfs.core.windows.net/"
     )
 
 

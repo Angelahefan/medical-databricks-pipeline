@@ -23,9 +23,9 @@ Medicine, keep data current, and display the processing date on outputs.
 | Region | Australia East (see ADR-005) |
 | Resource group | `rg-ct-dev1` |
 | Workspace | Azure Databricks Premium `dbw-ct-dev` |
-| Storage | ADLS Gen2 `stctdev2026`, container `ct-dev`, hierarchical namespace enabled, blob/container soft delete **disabled** (the DFS endpoint rejects soft delete; Unity Catalog external-location test failed with 409 until disabled) |
+| Storage | ADLS Gen2 `stctdev2026b`, container `ct-dev`, hierarchical namespace enabled, blob/container soft delete **disabled** (the DFS endpoint rejects soft delete; Unity Catalog external-location test failed with 409 until disabled) |
 | Identity | Access connector `ac-ct-dev` (system-assigned managed identity), Storage Blob Data Contributor |
-| Unity Catalog | Storage credential `cred_ct_adls`, external location `el_ct_dev` (`abfss://ct-dev@stctdev2026.dfs.core.windows.net/`), catalog `ct_dev` with schemas `bronze`, `silver`, `gold`, `ops` (schema storage subpaths `bronze/`, `silver/`, `gold/`, `ops/` under the container) |
+| Unity Catalog | Storage credential `cred_ct_adls`, external location `el_ct_dev` (`abfss://ct-dev@stctdev2026b.dfs.core.windows.net/`), catalog `ct_dev` with schemas `bronze`, `silver`, `gold`, `ops` (schema storage subpaths `bronze/`, `silver/`, `gold/`, `ops/` under the container) |
 | Landing | ADLS files under the same external location: `landing/run_date=<yyyy-mm-dd>/page-XXXX.json` (Hive-style date partition, Australia/Sydney date; ADR-008) |
 
 This project is independent of the ASX project on AWS (Free Edition
@@ -76,7 +76,7 @@ API v2 (incremental since watermark)
 Before Bronze, every API page is downloaded as one JSON file:
 
 ```text
-abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing/run_date=<yyyy-mm-dd>/page-0001.json
+abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing/run_date=<yyyy-mm-dd>/page-0001.json
 ```
 
 `run_date` is the Australia/Sydney date of the run (Hive-style `key=value`

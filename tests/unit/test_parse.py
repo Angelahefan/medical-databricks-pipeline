@@ -70,7 +70,7 @@ def test_max_update_date_ignores_partial_values():
 
 
 def test_studies_to_bronze_rows():
-    landing = "abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing/run_date=2026-12-14/page-0001.json"
+    landing = "abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing/run_date=2026-12-14/page-0001.json"
     rows = studies_to_bronze_rows([FULL_STUDY, {}], page_token="tok", landing_path=landing)
     assert rows[0]["nct_id"] == "NCT01234567"
     assert rows[0]["last_update_post_date"] == "2026-12-10"

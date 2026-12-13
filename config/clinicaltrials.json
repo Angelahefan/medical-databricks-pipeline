@@ -11,16 +11,16 @@
   "azure": {
     "container": "ct-dev",
     "external_location": "el_ct_dev",
-    "external_location_url": "abfss://ct-dev@stctdev2026.dfs.core.windows.net/",
+    "external_location_url": "abfss://ct-dev@stctdev2026b.dfs.core.windows.net/",
     "region": "australiaeast",
     "resource_group": "rg-ct-dev1",
-    "storage_account": "stctdev2026",
+    "storage_account": "stctdev2026b",
     "workspace": "dbw-ct-dev"
   },
   "bronze_table": "studies_raw",
   "catalog": "ct_dev",
   "landing": {
-    "base_path": "abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing",
+    "base_path": "abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing",
     "layout": "landing/run_date=<yyyy-mm-dd>/page-XXXX.json",
     "note": "Hive-style date partition (Australia/Sydney date). Each run downloads every API page as a JSON file here first, then loads Bronze (ADR-008). A same-day rerun overwrites that day's page files."
   },

@@ -17,7 +17,7 @@ from clinical_trials.landing import (  # noqa: E402
     sydney_run_date,
 )
 
-BASE = "abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing"
+BASE = "abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing"
 
 
 def test_default_landing_base_under_external_location():

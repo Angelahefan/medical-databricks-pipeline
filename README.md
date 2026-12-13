@@ -57,10 +57,10 @@ by the Silver MERGE on NCT ID.
 | Region | Australia East (student region policy blocked East US) |
 | Resource group | `rg-ct-dev1` |
 | Databricks workspace | `dbw-ct-dev` (Premium, Australia East) |
-| Storage | ADLS Gen2 account `stctdev2026`, container `ct-dev`, hierarchical namespace on, soft delete disabled |
+| Storage | ADLS Gen2 account `stctdev2026b`, container `ct-dev`, hierarchical namespace on, soft delete disabled |
 | Access connector | `ac-ct-dev` (Storage Blob Data Contributor on the storage account) |
 | Storage credential | `cred_ct_adls` |
-| External location | `el_ct_dev` → `abfss://ct-dev@stctdev2026.dfs.core.windows.net/` |
+| External location | `el_ct_dev` → `abfss://ct-dev@stctdev2026b.dfs.core.windows.net/` |
 | Landing files | `landing/run_date=<yyyy-mm-dd>/page-XXXX.json` under `el_ct_dev` |
 | Unity Catalog | catalog `ct_dev`, schemas `bronze` / `silver` / `gold` / `ops` (created) |
 | Source | ClinicalTrials.gov API v2, no API key, ~610k studies |
