@@ -1,0 +1,15 @@
+[project]
+name = "medical-databricks-pipeline"
+version = "0.1.0"
+description = "ClinicalTrials.gov batch pipeline on Azure Databricks"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]

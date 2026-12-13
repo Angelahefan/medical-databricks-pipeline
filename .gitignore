@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets / credentials — never commit
+*.pem
+*.key
+credentials*.json
+.env
+
+# Databricks / local artefacts
+.databricks/
+*.egg-info/

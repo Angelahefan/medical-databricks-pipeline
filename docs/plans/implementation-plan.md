@@ -1,0 +1,133 @@
+# Implementation Plan — ClinicalTrials.gov Batch Pipeline
+
+Seven steps, ~5–8 hours of hands-on work excluding the one-time full-load
+wait. Architecture: `docs/architecture.md`. Each step ends with acceptance
+criteria; a step is not done until its criteria are verified, not just coded.
+
+| Step | What | Estimate | Status |
+|---|---|---|---|
+| 0 | Decisions | 5 min | ✅ Done 2026-12-13 |
+| 1 | Scaffold: catalog, schemas, repo skeleton | 30 min | ✅ Done 2026-12-13 (catalog/schemas in workspace; skeleton in repo) |
+| 2 | Ingestion → landing files → Bronze (small slice) | 45 min–1 h | Code ready, first manual run pending |
+| 3 | Full load once | 30 min + hours of wait | Not started |
+| 4 | Silver: flatten, MERGE, quarantine | 1–1.5 h | Not started |
+| 5 | Gold: fact + aggregates | 1 h | Not started |
+| 6 | DQ, monitoring, replay, rollback | 1–1.5 h | Not started |
+| 7 | Deployment + automation | 1 h | Not started |
+
+## Step 0 — Decisions ✅ (2026-12-13)
+
+Decided: source = ClinicalTrials.gov API v2; platform = Azure Databricks
+Premium + ADLS Gen2 on the Azure for Students subscription (A$150.68 credit);
+region = Australia East (student region policy blocked East US); full load =
+API-direct (~600 pages, one code path); ingestion shape = API incremental +
+ADLS landing files (`landing/run_date=<yyyy-mm-dd>/page-XXXX.json`, Hive-style
+partition, no Kafka — architecture ADR-008); repo = existing empty
+`medical-databricks-pipeline`.
+
+Acceptance: all three open questions (source / Azure environment / full-load
+method) answered and recorded in `docs/architecture.md`. ✔
+
+## Step 1 — Scaffold ✅ (2026-12-13)
+
+Done in Azure/Databricks: resource group `rg-ct-dev1`; ADLS Gen2
+`stctdev2026` + container `ct-dev` (hierarchical namespace on, soft delete
+disabled); workspace `dbw-ct-dev` (Premium, Australia East); access
+connector `ac-ct-dev` with Storage Blob Data Contributor; storage credential
+`cred_ct_adls`; external location `el_ct_dev`; catalog `ct_dev` with
+`bronze`/`silver`/`gold`/`ops` schemas.
+
+Done in repo: README, architecture, this plan, config, ingestion client +
+parser + Bronze/ops helpers, `notebooks/ingest_bronze.py`, setup SQL record,
+unit tests, bundle skeleton.
+
+Acceptance:
+- `ct_dev` shows bronze/silver/gold/ops schemas in Catalog Explorer. ✔
+- Unit tests + ruff green locally. ✔ (verified before push)
+- Remaining: subscription budget alert (A$15/month) — set in Cost Management.
+
+## Step 2 — Ingestion → landing files → Bronze (small slice first)
+
+Run `notebooks/ingest_bronze.py` manually with `mode=since` and a recent
+date. The notebook reads `/version`, fetches pages via
+`src/clinical_trials/api_client.py`, downloads each page as a JSON file to
+the ADLS landing partition `landing/run_date=<yyyy-mm-dd>/page-XXXX.json`,
+appends each page to `ct_dev.bronze.studies_raw` (rows carry `landing_path`),
+advances the watermark on success, and logs `ops.pipeline_runs` (including
+landing partition + file count).
+
+Acceptance:
+- Landing partition for the run date exists under `el_ct_dev` with one
+  `page-XXXX.json` per fetched page, each containing the raw page payload;
+  Bronze could be rebuilt from those files alone.
+- `bronze.studies_raw` has rows; every row has `raw_json` and `landing_path`,
+  most have `nct_id`; `pipeline_runs` shows a SUCCEEDED run with
+  pages/rows/total_count and the landing partition + file count.
+- `ops.watermarks` contains `clinicaltrials_last_update`.
+- Failure behaviour verified by unit tests (retry/backoff, no watermark
+  advance on failure) and, if practical, one forced-failure manual run.
+
+## Step 3 — Full load once
+
+Run `mode=full` (~610k studies, ~600 pages) as a manual job on classic Jobs
+compute; keep incrementals paused until it succeeds.
+
+Acceptance:
+- Landing partition holds ~600 page files from the full load.
+- Bronze distinct `nct_id` count matches API `totalCount` to order of
+  magnitude; any gap > a few hundred is investigated as pagination loss.
+- Watermark set from the full load; next weekday incremental pulls only that
+  day's updates (small `total_count` in `pipeline_runs`).
+- Actual full-load duration and credit consumed recorded in the run log /
+  tracker (feeds the cost estimate with real numbers).
+
+## Step 4 — Silver
+
+Flatten `protocolSection`/`resultsSection` into `silver.studies` + six
+bridge tables (conditions, interventions, sponsors, facilities, outcomes,
+adverse_events). MERGE on `nct_id` latest-wins; bridges delete-then-insert
+per changed study; bad rows to `ops.quarantine` with reasons; partial dates
+stored raw + parsed DATE + precision (architecture §6).
+
+Acceptance:
+- One row per `nct_id` in `silver.studies`, no duplicates.
+- Bridges join back to `silver.studies` on `nct_id` with no orphans.
+- Quarantine rows each carry a human-readable reason.
+
+## Step 5 — Gold
+
+Build `gold.fact_trials`, the three `agg_trials_by_*` tables,
+`agg_recruitment_trend`, `agg_results_reporting_lag`, and `dim_date`.
+
+Acceptance:
+- Gold aggregates reconcile to Silver (e.g. status counts sum to the Silver
+  row count; condition counts cover studies with ≥1 condition).
+- `dim_date` joins cleanly on trial start/completion months.
+
+## Step 6 — DQ, monitoring, replay, rollback
+
+Implement architecture §7 DQ rules + gate, §8 freshness (weekday expectation,
+weekend silence), failed-run alerting, Bronze replay by date range, and
+Delta time-travel rollback notes.
+
+Acceptance:
+- A deliberately bad record lands in quarantine, DQ reports it, and Gold
+  does not publish from that batch.
+- Replay of a chosen date range from Bronze reproduces Silver state.
+- A simulated stale watermark on a weekday alerts; the same on a weekend
+  does not.
+
+## Step 7 — Deployment + automation
+
+Asset Bundle job (ingestion → Silver → Gold → DQ/monitoring) scheduled
+weekdays ~02:00 AEDT (`0 0 2 ? * MON-FRI`, Australia/Sydney — Quartz `?`
+required), classic Jobs compute with auto-terminate; CI/CD mirroring ASX
+(checks on push, manual deploy approval, bundle deploy, integration test).
+Fill in the real workspace host in `databricks.yml` at this step.
+
+Acceptance:
+- Job runs unattended on schedule for several weekdays.
+- A no-refresh day (weekend/holiday or unchanged `dataTimestamp`) completes
+  as a logged no-op; a page failure retries whole-page and never advances
+  the watermark silently.
+- End-to-end verification after the first scheduled week; tracker updated.

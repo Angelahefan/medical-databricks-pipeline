@@ -1,0 +1,38 @@
+{
+  "api": {
+    "base_url": "https://clinicaltrials.gov/api/v2",
+    "max_retries": 4,
+    "page_size": 1000,
+    "studies_path": "/studies",
+    "timeout_seconds": 60,
+    "user_agent": "medical-databricks-pipeline/0.1 (Azure Databricks batch; contact via GitHub Angelahefan)",
+    "version_path": "/version"
+  },
+  "azure": {
+    "container": "ct-dev",
+    "external_location": "el_ct_dev",
+    "external_location_url": "abfss://ct-dev@stctdev2026.dfs.core.windows.net/",
+    "region": "australiaeast",
+    "resource_group": "rg-ct-dev1",
+    "storage_account": "stctdev2026",
+    "workspace": "dbw-ct-dev"
+  },
+  "bronze_table": "studies_raw",
+  "catalog": "ct_dev",
+  "landing": {
+    "base_path": "abfss://ct-dev@stctdev2026.dfs.core.windows.net/landing",
+    "layout": "landing/run_date=<yyyy-mm-dd>/page-XXXX.json",
+    "note": "Hive-style date partition (Australia/Sydney date). Each run downloads every API page as a JSON file here first, then loads Bronze (ADR-008). A same-day rerun overwrites that day's page files."
+  },
+  "schedule": {
+    "note": "Weekdays ~02:00 Australia/Sydney, after the ~01:00 AEDT source refresh. Quartz cron for Databricks Jobs: 0 0 2 ? * MON-FRI (the ? is required in day-of-month or day-of-week).",
+    "timezone": "Australia/Sydney"
+  },
+  "schemas": {
+    "bronze": "bronze",
+    "gold": "gold",
+    "ops": "ops",
+    "silver": "silver"
+  },
+  "watermark_key": "clinicaltrials_last_update"
+}

@@ -1,0 +1,2 @@
+# Ingestion uses only the Python standard library (urllib + json).
+# pyspark is provided by Azure Databricks at runtime; do not pin it here.
