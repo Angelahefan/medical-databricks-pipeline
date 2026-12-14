@@ -204,9 +204,13 @@ def log_run(
         source_data_timestamp=source_data_timestamp,
         watermark_before=watermark_before,
         watermark_after=watermark_after,
+        # Row field order must match explicit_schema exactly: Spark
+        # maps Row values positionally, so error/landing_* order here
+        # is load-bearing (2026-12-14 DQ run: error string landed in
+        # landing_files BIGINT -> ArrowInvalid).
+        error=error,
         landing_base_path=landing_base_path,
         landing_files=landing_files,
-        error=error,
     )
     spark.createDataFrame([row], schema=explicit_schema).write.mode("append").saveAsTable(
         f"{catalog}.{schema}.pipeline_runs"
