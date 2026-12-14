@@ -46,8 +46,9 @@ incremental run pulls only studies whose `LastUpdatePostDate` is on/after the
 stored watermark, downloads each page as a landing file on ADLS, and loads
 Bronze from it. The watermark advances only after every page has landed; a
 failed page is retried whole and never advances the watermark. A same-day
-rerun overwrites that day's landing files; duplicate Bronze rows are absorbed
-by the Silver MERGE on NCT ID.
+rerun overwrites that day's landing files; duplicate Bronze rows are
+collapsed by Silver dedup before the MERGE on NCT ID (Delta MERGE errors
+on multiple source rows per key).
 
 ## Platform facts (verified 2026-12-13)
 
@@ -74,11 +75,13 @@ databricks.yml                    Asset Bundle skeleton (jobs arrive in Step 7)
 docs/architecture.md              full architecture + ADR-style decisions
 docs/plans/implementation-plan.md 7-step plan with acceptance criteria
 notebooks/ingest_bronze.py        Bronze ingestion notebook (Step 2)
+notebooks/silver_studies.py       Silver notebook: dedup, MERGE, bridges (Step 4)
 setup/setup_unity_catalog.sql     record of catalog/schema objects (idempotent)
 src/clinical_trials/
   api_client.py                   stdlib-only API v2 client (urllib, retry, pagination)
   landing.py                      ADLS landing partition paths (Hive-style run_date=)
   parse.py                        pure extraction + partial-date parsing
+  silver.py                       Silver dedup/flatten/MERGE/bridges/quarantine
   tables.py                       Bronze DDL + append helper (lazy pyspark)
   ops.py                          ops tables, watermark, run log, exit_with_code
 tests/unit/                       pytest unit tests (no Spark, no network)
@@ -89,9 +92,14 @@ tests/unit/                       pytest unit tests (no Spark, no network)
 - **Step 0 — decisions: done (2026-12-13).** Source ClinicalTrials.gov API v2;
   Azure Databricks + ADLS Gen2 on the student subscription; API-direct full load.
 - **Step 1 — scaffold: catalog/schemas done (2026-12-13);** repo skeleton in this commit.
-- **Step 2 — ingestion (landing files → Bronze): code ready**
-  (`notebooks/ingest_bronze.py`), awaiting first manual run in the workspace.
-- Steps 3–7 (full load, Silver, Gold, DQ/monitoring, deployment): see
+- **Step 2 — ingestion (landing files → Bronze): done (2026-12-13),**
+  validation slice 2,425 rows, watermark advanced to 2026-12-11.
+- **Step 3 — full load: done (2026-12-13/14).** 615,845 distinct studies;
+  a task retry appended Bronze twice (1,236,495 rows) — Silver dedups
+  before MERGE, so no rerun was needed.
+- **Step 4 — Silver: code ready (2026-12-14)**
+  (`notebooks/silver_studies.py`), awaiting first run in the workspace.
+- Steps 5–7 (Gold, DQ/monitoring, deployment): see
   `docs/plans/implementation-plan.md`.
 
 ## Run ingestion manually (Step 2 validation)

@@ -1,8 +1,8 @@
 """Ops tables: pipeline_runs, watermarks, run logging, exit helper.
 
 pyspark imports are lazy so unit tests import this module without Spark.
-Quarantine / dq_results / alerts tables arrive with Step 6; only the two
-tables ingestion needs are defined here.
+Quarantine DDL lives in silver.py (Step 4); dq_results / alerts arrive
+with Step 6.
 """
 
 from __future__ import annotations

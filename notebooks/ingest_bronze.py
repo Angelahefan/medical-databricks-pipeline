@@ -15,7 +15,8 @@
 # MAGIC page; the watermark advances only after every page lands; a failed
 # MAGIC page (API, landing write, or Bronze append) fails the run and leaves
 # MAGIC the watermark untouched. A same-day rerun overwrites that day's page
-# MAGIC files; duplicate Bronze rows are absorbed by the Silver MERGE.
+# MAGIC files; duplicate Bronze rows are collapsed by Silver dedup
+# MAGIC before the MERGE (Delta MERGE errors on duplicate source keys).
 
 # COMMAND ----------
 
@@ -153,7 +154,7 @@ def main() -> int:
             # Landing file FIRST: the raw page payload exactly as received,
             # so Bronze can be rebuilt from landing files alone. A same-day
             # rerun overwrites that day's page files (overwrite=True);
-            # duplicate Bronze rows are absorbed by the Silver MERGE. If
+            # duplicate Bronze rows are collapsed by Silver dedup. If
             # the write fails the run aborts and the watermark stays
             # untouched. A page payload is roughly 10-30 MB at
             # pageSize=1000; a driver-side put is acceptable at this volume

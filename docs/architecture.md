@@ -87,7 +87,8 @@ landing files alone — replay never needs to re-call the API. A page
 payload is roughly 10–30 MB at `pageSize=1000`; the notebook writes it
 driver-side with `dbutils.fs.put`, which is acceptable at this volume.
 A same-day rerun overwrites that day's page files; duplicate Bronze rows
-from a rerun are absorbed by the Silver MERGE on `nct_id` (§4.3). Landing
+from a rerun are collapsed by Silver dedup before the MERGE on `nct_id`
+(§4.3) — Delta MERGE itself errors on multiple source rows per key. Landing
 files are kept as the audit/replay record; no lifecycle deletion is
 configured yet (storage cost is cents — §10).
 
@@ -118,8 +119,21 @@ that was updated upstream overwrites the previous version; this is a current
 `enrollment_type`, `start_date`, `completion_date`,
 `last_update_post_date`, plus parsed DATE companions (see §6).
 
-Bridge tables, flattened from nested arrays, replaced per `nct_id`
-(delete-then-insert for changed studies):
+**Dedup before MERGE (corrected 2026-12-14).** Bronze holds duplicate rows
+per study (boundary-day re-fetch, reruns — the 2026-12-13 full load was
+appended twice by a task retry: 1,236,495 rows, 615,845 distinct `nct_id`).
+Delta MERGE does not absorb duplicate source rows; it errors when multiple
+source rows match one target key. Silver therefore first collapses Bronze
+to one row per `nct_id` (latest `last_update_post_date` wins, Bronze
+`ingested_at` breaks ties), quarantines bad rows from that deduped set, and
+only then MERGEs.
+
+Bridge tables, flattened from nested arrays. As built (Step 4), bridges are
+**fully rebuilt** from the deduped, validated set each run
+(`INSERT OVERWRITE` + `SELECT DISTINCT`) rather than delete-then-insert per
+changed study: at ~615k studies a rebuild is cheap, idempotent, and cannot
+leave orphan or duplicate bridge rows. Revisit if Silver goes
+incremental-only.
 
 - `silver.conditions` (`nct_id`, `condition`)
 - `silver.interventions` (`nct_id`, `intervention_type`, `intervention_name`)
@@ -163,7 +177,8 @@ volume (~610k rows) a full Gold rebuild is also cheap and is the fallback.
   `LastUpdatePostDate` successfully landed in Bronze (ISO date string).
 - Incremental run: read watermark → fetch
   `RANGE[<watermark>,MAX]` (inclusive lower bound; the boundary day is
-  re-fetched deliberately and Silver MERGE absorbs duplicates) → append
+  re-fetched deliberately and Silver dedup collapses duplicates before
+  the MERGE) → append
   pages to Bronze → only after **all** pages succeed, advance the watermark
   to the max `last_update_post_date` seen.
 - **No watermark advance on failure.** Any page failure — API after
@@ -280,7 +295,8 @@ Constraint: A$150.68 student credit over 12 months, no card on file.
   and loads Bronze from it. This gives an audit/replay record independent
   of the API and of Bronze. Tradeoff accepted: a same-day rerun
   overwrites that day's page files (no per-run folders — kept minimal);
-  duplicate Bronze rows from a rerun are absorbed by the Silver MERGE.
+  duplicate Bronze rows from a rerun are collapsed by Silver dedup
+  before the MERGE (Delta MERGE errors on multiple source rows per key).
 
 ## 12. Known lessons carried over from ASX
 

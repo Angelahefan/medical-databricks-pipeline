@@ -8,9 +8,9 @@ criteria; a step is not done until its criteria are verified, not just coded.
 |---|---|---|---|
 | 0 | Decisions | 5 min | ✅ Done 2026-12-13 |
 | 1 | Scaffold: catalog, schemas, repo skeleton | 30 min | ✅ Done 2026-12-13 (catalog/schemas in workspace; skeleton in repo) |
-| 2 | Ingestion → landing files → Bronze (small slice) | 45 min–1 h | Code ready, first manual run pending |
-| 3 | Full load once | 30 min + hours of wait | Not started |
-| 4 | Silver: flatten, MERGE, quarantine | 1–1.5 h | Not started |
+| 2 | Ingestion → landing files → Bronze (small slice) | 45 min–1 h | ✅ Done 2026-12-13 (2,425 rows validated) |
+| 3 | Full load once | 30 min + hours of wait | ✅ Done 2026-12-13/14 (615,845 distinct studies; appended twice by task retry, deduped in Silver) |
+| 4 | Silver: flatten, MERGE, quarantine | 1–1.5 h | Code ready 2026-12-14, first run pending |
 | 5 | Gold: fact + aggregates | 1 h | Not started |
 | 6 | DQ, monitoring, replay, rollback | 1–1.5 h | Not started |
 | 7 | Deployment + automation | 1 h | Not started |
@@ -81,18 +81,27 @@ Acceptance:
 - Actual full-load duration and credit consumed recorded in the run log /
   tracker (feeds the cost estimate with real numbers).
 
-## Step 4 — Silver
+## Step 4 — Silver (code ready 2026-12-14, first run pending)
 
 Flatten `protocolSection`/`resultsSection` into `silver.studies` + six
 bridge tables (conditions, interventions, sponsors, facilities, outcomes,
-adverse_events). MERGE on `nct_id` latest-wins; bridges delete-then-insert
-per changed study; bad rows to `ops.quarantine` with reasons; partial dates
-stored raw + parsed DATE + precision (architecture §6).
+adverse_events). **Dedup Bronze to one row per `nct_id` first** (latest
+`last_update_post_date`, `ingested_at` tie-break) — Delta MERGE errors on
+multiple source rows per key, and Bronze currently holds the full load
+twice (1,236,495 rows / 615,845 distinct). Then MERGE latest-wins; bridges
+fully rebuilt from the deduped set (`INSERT OVERWRITE` + `SELECT DISTINCT`,
+idempotent at this volume); bad rows to `ops.quarantine` with reasons;
+partial dates stored raw + parsed DATE + precision (architecture §6).
+Code: `src/clinical_trials/silver.py`, `notebooks/silver_studies.py`
+(widget: `catalog` only).
 
 Acceptance:
-- One row per `nct_id` in `silver.studies`, no duplicates.
-- Bridges join back to `silver.studies` on `nct_id` with no orphans.
+- One row per `nct_id` in `silver.studies`, no duplicates — expected
+  615,845 rows minus any quarantined studies.
+- Bridges join back to `silver.studies` on `nct_id` with no orphans and no
+  duplicate rows.
 - Quarantine rows each carry a human-readable reason.
+- Rerunning the notebook over the same Bronze state changes no row counts.
 
 ## Step 5 — Gold
 

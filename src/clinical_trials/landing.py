@@ -7,7 +7,7 @@ Hive-style date partition (``run_date`` is the Australia/Sydney date):
     abfss://ct-dev@stctdev2026b.dfs.core.windows.net/landing/run_date=2026-12-14/page-0001.json
 
 A same-day rerun overwrites that day's page files; duplicate Bronze rows
-from a rerun are absorbed downstream by the Silver MERGE on ``nct_id``.
+from a rerun are collapsed by Silver dedup before the MERGE on ``nct_id``.
 """
 
 from __future__ import annotations
