@@ -76,12 +76,14 @@ docs/architecture.md              full architecture + ADR-style decisions
 docs/plans/implementation-plan.md 7-step plan with acceptance criteria
 notebooks/ingest_bronze.py        Bronze ingestion notebook (Step 2)
 notebooks/silver_studies.py       Silver notebook: dedup, MERGE, bridges (Step 4)
+notebooks/gold_trials.py          Gold notebook: fact + aggregates + dim_date (Step 5)
 setup/setup_unity_catalog.sql     record of catalog/schema objects (idempotent)
 src/clinical_trials/
   api_client.py                   stdlib-only API v2 client (urllib, retry, pagination)
   landing.py                      ADLS landing partition paths (Hive-style run_date=)
   parse.py                        pure extraction + partial-date parsing
   silver.py                       Silver dedup/flatten/MERGE/bridges/quarantine
+  gold.py                         Gold fact/aggregates/dim_date full rebuild
   tables.py                       Bronze DDL + append helper (lazy pyspark)
   ops.py                          ops tables, watermark, run log, exit_with_code
 tests/unit/                       pytest unit tests (no Spark, no network)
@@ -97,9 +99,13 @@ tests/unit/                       pytest unit tests (no Spark, no network)
 - **Step 3 — full load: done (2026-12-13/14).** 615,845 distinct studies;
   a task retry appended Bronze twice (1,236,495 rows) — Silver dedups
   before MERGE, so no rerun was needed.
-- **Step 4 — Silver: code ready (2026-12-14)**
-  (`notebooks/silver_studies.py`), awaiting first run in the workspace.
-- Steps 5–7 (Gold, DQ/monitoring, deployment): see
+- **Step 4 — Silver: done (2026-12-14).** 615,845 studies, quarantine 0,
+  six bridges (conditions 1,111,081; interventions 1,023,586; sponsors
+  980,585; facilities 3,495,031; outcomes 3,465,906; adverse_events
+  3,452,217).
+- **Step 5 — Gold: code ready (2026-12-14)**
+  (`notebooks/gold_trials.py`), awaiting first run in the workspace.
+- Steps 6–7 (DQ/monitoring, deployment): see
   `docs/plans/implementation-plan.md`.
 
 ## Run ingestion manually (Step 2 validation)

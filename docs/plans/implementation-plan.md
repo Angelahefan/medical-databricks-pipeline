@@ -10,8 +10,8 @@ criteria; a step is not done until its criteria are verified, not just coded.
 | 1 | Scaffold: catalog, schemas, repo skeleton | 30 min | ✅ Done 2026-12-13 (catalog/schemas in workspace; skeleton in repo) |
 | 2 | Ingestion → landing files → Bronze (small slice) | 45 min–1 h | ✅ Done 2026-12-13 (2,425 rows validated) |
 | 3 | Full load once | 30 min + hours of wait | ✅ Done 2026-12-13/14 (615,845 distinct studies; appended twice by task retry, deduped in Silver) |
-| 4 | Silver: flatten, MERGE, quarantine | 1–1.5 h | Code ready 2026-12-14, first run pending |
-| 5 | Gold: fact + aggregates | 1 h | Not started |
+| 4 | Silver: flatten, MERGE, quarantine | 1–1.5 h | ✅ Done 2026-12-14 (615,845 studies, quarantine 0, 6 bridges) |
+| 5 | Gold: fact + aggregates | 1 h | Code ready 2026-12-14, first run pending |
 | 6 | DQ, monitoring, replay, rollback | 1–1.5 h | Not started |
 | 7 | Deployment + automation | 1 h | Not started |
 
@@ -81,7 +81,7 @@ Acceptance:
 - Actual full-load duration and credit consumed recorded in the run log /
   tracker (feeds the cost estimate with real numbers).
 
-## Step 4 — Silver (code ready 2026-12-14, first run pending)
+## Step 4 — Silver ✅ (done 2026-12-14)
 
 Flatten `protocolSection`/`resultsSection` into `silver.studies` + six
 bridge tables (conditions, interventions, sponsors, facilities, outcomes,
@@ -103,10 +103,17 @@ Acceptance:
 - Quarantine rows each carry a human-readable reason.
 - Rerunning the notebook over the same Bronze state changes no row counts.
 
-## Step 5 — Gold
+## Step 5 — Gold (code ready 2026-12-14, first run pending)
 
 Build `gold.fact_trials`, the three `agg_trials_by_*` tables,
 `agg_recruitment_trend`, `agg_results_reporting_lag`, and `dim_date`.
+As built: every Gold table (fact included) is a full rebuild
+(`INSERT OVERWRITE`) from Silver only — cheap and idempotent at ~615k
+studies, no change-feed cursor to drift. Reporting lag needs full dates
+on both ends (§6); negative lags bucket separately. Recruitment trend
+uses month-precision starts as-is and excludes year-only starts.
+Code: `src/clinical_trials/gold.py`, `notebooks/gold_trials.py`
+(widget: `catalog` only).
 
 Acceptance:
 - Gold aggregates reconcile to Silver (e.g. status counts sum to the Silver
