@@ -1,19 +1,16 @@
-# Databricks Asset Bundle skeleton — jobs arrive in Step 7
-# (docs/plans/implementation-plan.md). Do not deploy yet.
+# Databricks Asset Bundle — ct_daily_pipeline (Step 7).
 #
-# TODO (Step 7): fill in the real Azure workspace host, e.g.
-#   https://adb-<workspace-id>.<n>.azuredatabricks.net
-# The host is intentionally left as a placeholder; do not invent one.
-#
-# Schedule note for Step 7: Databricks Quartz cron requires "?" in one of
-# day-of-month / day-of-week. Weekday 02:00 Australia/Sydney is:
-#   quartz_cron_expression: "0 0 2 ? * MON-FRI"
-#   timezone_id: Australia/Sydney
-# Use classic Jobs compute (single-node/small) with auto-terminate to stay
-# inside the Azure for Students credit; see docs/architecture.md §10.
+# Before first deploy, fill in the real Azure workspace host below:
+# open the dbw-ct-dev workspace in the browser and copy the host from
+# the address bar, e.g. https://adb-<workspace-id>.<n>.azuredatabricks.net
+# The host is intentionally a placeholder; do not invent one.
+# See docs/deployment.md for the full step-by-step.
 
 bundle:
   name: medical-databricks-pipeline
+
+include:
+  - resources/*.yml
 
 targets:
   dev:
@@ -23,5 +20,3 @@ targets:
       # TODO: replace with the real dbw-ct-dev host before first deploy.
       host: https://adb-REPLACE-ME.azuredatabricks.net
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
-
-# resources:  # Step 7: ingestion -> silver -> gold -> dq/monitoring job

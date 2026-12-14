@@ -71,7 +71,9 @@ on multiple source rows per key).
 ```text
 README.md
 config/clinicaltrials.json        catalog, schemas, API base, page size, watermark key
-databricks.yml                    Asset Bundle skeleton (jobs arrive in Step 7)
+databricks.yml                    Asset Bundle (dev target; host TODO)
+resources/ct_pipeline.jobs.yml    ct_daily_pipeline scheduled job (Step 7)
+docs/deployment.md                deploy step-by-step (bundle or manual UI)
 docs/architecture.md              full architecture + ADR-style decisions
 docs/plans/implementation-plan.md 7-step plan with acceptance criteria
 notebooks/ingest_bronze.py        Bronze ingestion notebook (Step 2)
@@ -105,9 +107,11 @@ tests/unit/                       pytest unit tests (no Spark, no network)
   3,452,217).
 - **Step 5 — Gold: done (2026-12-14).** fact_trials 615,845, status sum
   reconciles; median results reporting lag 477 days (46,206 trials).
-- **Step 6 — DQ/monitoring: code ready (2026-12-14)**
-  (`notebooks/dq_checks.py`, `docs/runbook.md`), awaiting first run.
-- Step 7 (deployment): see `docs/plans/implementation-plan.md`.
+- **Step 6 — DQ/monitoring: done (2026-12-14).** DQ gate PASSED
+  (12 PASS, 2 expected WARN, 0 FAIL).
+- **Step 7 — deployment: code ready (2026-12-14).**
+  `ct_daily_pipeline` Tue–Sat 02:00 Australia/Sydney, serverless;
+  awaiting workspace host + first bundle deploy (docs/deployment.md).
 
 ## Run ingestion manually (Step 2 validation)
 

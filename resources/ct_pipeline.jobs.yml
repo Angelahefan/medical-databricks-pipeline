@@ -1,0 +1,68 @@
+# ct_daily_pipeline — scheduled weekday chain (Step 7).
+#
+# ClinicalTrials.gov refreshes Mon-Fri by 14:00 UTC, which is 01:00
+# AEDT the next Sydney day, so the job runs Tue-Sat 02:00
+# Australia/Sydney to pick up Mon-Fri refreshes. Quartz cron needs
+# "?" in one of day-of-month / day-of-week (ASX lesson).
+#
+# Serverless compute: notebook tasks carry no cluster config, which
+# is how Databricks selects serverless. No job_clusters on purpose.
+# Notebook paths are relative to this resources/ folder.
+
+resources:
+  jobs:
+    ct_daily_pipeline:
+      name: ct_daily_pipeline
+      description: >-
+        ClinicalTrials.gov daily batch: incremental ingestion to
+        Bronze, Silver dedup/MERGE + bridges, Gold rebuild, DQ gate.
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0 2 ? * TUE-SAT"
+        timezone_id: Australia/Sydney
+        pause_status: UNPAUSED
+      # TODO: add Angela's email here (or in the Jobs UI) if failure
+      # notifications are wanted; left empty on purpose.
+      email_notifications: {}
+      tasks:
+        - task_key: ingest_bronze
+          # One retry: ingestion is idempotent — the watermark only
+          # advances after every page lands, a same-day rerun
+          # overwrites that day's landing files, and duplicate Bronze
+          # rows are collapsed by Silver dedup before the MERGE.
+          max_retries: 1
+          notebook_task:
+            notebook_path: ../notebooks/ingest_bronze.py
+            base_parameters:
+              catalog: ct_dev
+              mode: incremental
+              page_size: "1000"
+        - task_key: silver_studies
+          depends_on:
+            - task_key: ingest_bronze
+          # No retry: full Bronze scan + MERGE is safe to rerun
+          # manually; an automatic retry would just repeat minutes of
+          # compute and mask a real failure.
+          max_retries: 0
+          notebook_task:
+            notebook_path: ../notebooks/silver_studies.py
+            base_parameters:
+              catalog: ct_dev
+        - task_key: gold_trials
+          depends_on:
+            - task_key: silver_studies
+          max_retries: 0
+          notebook_task:
+            notebook_path: ../notebooks/gold_trials.py
+            base_parameters:
+              catalog: ct_dev
+        - task_key: dq_checks
+          depends_on:
+            - task_key: gold_trials
+          # DQ gate: a hard FAIL exits nonzero and fails the job.
+          # Never retry a gate failure — it is a signal, not a flake.
+          max_retries: 0
+          notebook_task:
+            notebook_path: ../notebooks/dq_checks.py
+            base_parameters:
+              catalog: ct_dev

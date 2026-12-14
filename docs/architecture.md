@@ -238,20 +238,22 @@ math (reporting lag) requires full dates on both ends.
 
 ## 9. Schedule (Step 7)
 
-Weekdays ~02:00 AEDT (Australia/Sydney), after the ~01:00 AEDT source
-refresh: ingestion → Silver → Gold → DQ/monitoring, as one Databricks Job
-deployed via Asset Bundles. Quartz cron note: Databricks cron requires `?`
-in one of day-of-month / day-of-week (ASX lesson), e.g.
-`0 0 2 ? * MON-FRI` in the Australia/Sydney timezone. CI/CD mirrors the ASX
-pattern: push to main → checks → manual deploy approval → bundle deploy +
-integration test. No job exists yet; `databricks.yml` is a skeleton.
+Tue–Sat 02:00 Australia/Sydney, after the Mon–Fri 14:00 UTC
+(= 01:00 AEDT next day) source refresh: ingestion → Silver → Gold → DQ
+gate, as one Databricks Job (`ct_daily_pipeline`,
+`resources/ct_pipeline.jobs.yml`) deployed via Asset Bundles, serverless
+compute. Quartz cron note: Databricks cron requires `?` in one of
+day-of-month / day-of-week (ASX lesson): `0 0 2 ? * TUE-SAT` in the
+Australia/Sydney timezone. CI/CD mirrors the ASX pattern: push to main →
+checks → manual deploy approval → bundle deploy
+(`docs/ci-cd-workflow-proposal.md`). Step-by-step: `docs/deployment.md`.
 
 ## 10. Cost design
 
 Constraint: A$150.68 student credit over 12 months, no card on file.
 
-- Classic Jobs compute (single-node/small) for scheduled runs — cheaper than
-  serverless for this short daily batch; interactive compute auto-terminates.
+- Serverless compute for the scheduled job (minutes per day, no cluster
+  to manage); interactive compute auto-terminates.
 - No always-on SQL warehouse; start one only for ad-hoc queries, auto-stop.
 - Storage is negligible (Bronze JSON compressed in Delta; landing files add
   the raw page JSON — the one-time full load leaves ~10.5 GB uncompressed

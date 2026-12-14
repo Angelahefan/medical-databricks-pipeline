@@ -140,11 +140,15 @@ Acceptance:
 
 ## Step 7 — Deployment + automation
 
-Asset Bundle job (ingestion → Silver → Gold → DQ/monitoring) scheduled
-weekdays ~02:00 AEDT (`0 0 2 ? * MON-FRI`, Australia/Sydney — Quartz `?`
-required), classic Jobs compute with auto-terminate; CI/CD mirroring ASX
-(checks on push, manual deploy approval, bundle deploy, integration test).
-Fill in the real workspace host in `databricks.yml` at this step.
+Asset Bundle job `ct_daily_pipeline` (ingestion → Silver → Gold → DQ
+gate) scheduled Tue–Sat 02:00 Australia/Sydney (`0 0 2 ? * TUE-SAT` —
+source refreshes Mon–Fri 14:00 UTC = 01:00 AEDT next day; Quartz `?`
+required), serverless compute; CI/CD mirroring ASX (checks on push,
+manual deploy approval, bundle deploy). Code ready 2026-12-14:
+`resources/ct_pipeline.jobs.yml`, `docs/deployment.md` (bundle deploy
+or manual UI creation), `docs/ci-cd-workflow-proposal.md`. Remaining:
+Angela fills the real workspace host in `databricks.yml`, deploys,
+and verifies the first scheduled runs.
 
 Acceptance:
 - Job runs unattended on schedule for several weekdays.
