@@ -16,11 +16,17 @@ WATERMARK_KEY = "clinicaltrials_last_update"
 def exit_with_code(code: int) -> None:
     """Exit correctly in both script and Databricks notebook execution.
 
-    As a plain script, raise SystemExit. Under Databricks ``exec()``
-    notebook execution there is no ``__file__`` and SystemExit(0) is treated
-    as a failure (ASX lesson), so success returns normally and failure
-    raises RuntimeError, which the Jobs UI surfaces as a failed run.
+    Success (code 0) always returns normally: a plain script then exits 0
+    implicitly, and Databricks treats SystemExit(0) as a failed run — the
+    ct_full_load_once job (2026-12-13) completed all 616 pages, advanced
+    the watermark, then was marked Failed/RunExecutionError because the
+    job notebook frame carried ``__file__`` and this helper raised
+    SystemExit(0). Failure raises SystemExit as a script, RuntimeError
+    under Databricks exec() notebook execution (no ``__file__``), which
+    the Jobs UI surfaces as a failed run either way.
     """
+    if code == 0:
+        return
     import inspect
 
     # A plain script has a __main__ frame with __file__; Databricks exec()
@@ -32,8 +38,7 @@ def exit_with_code(code: int) -> None:
     )
     if running_as_script:
         raise SystemExit(code)
-    if code != 0:
-        raise RuntimeError(f"pipeline failed with exit code {code}")
+    raise RuntimeError(f"pipeline failed with exit code {code}")
 
 
 def pipeline_runs_ddl(catalog: str, schema: str = "ops") -> str:
