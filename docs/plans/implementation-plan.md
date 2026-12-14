@@ -103,7 +103,7 @@ Acceptance:
 - Quarantine rows each carry a human-readable reason.
 - Rerunning the notebook over the same Bronze state changes no row counts.
 
-## Step 5 — Gold (code ready 2026-12-14, first run pending)
+## Step 5 — Gold (done 2026-12-14)
 
 Build `gold.fact_trials`, the three `agg_trials_by_*` tables,
 `agg_recruitment_trend`, `agg_results_reporting_lag`, and `dim_date`.
@@ -120,11 +120,16 @@ Acceptance:
   row count; condition counts cover studies with ≥1 condition).
 - `dim_date` joins cleanly on trial start/completion months.
 
-## Step 6 — DQ, monitoring, replay, rollback
+## Step 6 — DQ, monitoring, replay, rollback (code ready 2026-12-14)
 
 Implement architecture §7 DQ rules + gate, §8 freshness (weekday expectation,
 weekend silence), failed-run alerting, Bronze replay by date range, and
 Delta time-travel rollback notes.
+As built: `src/clinical_trials/dq.py` (14 checks: 9 hard gate checks incl.
+Bronze/Silver/Gold reconciliation, bridge orphans, watermark freshness vs
+the weekday 14:00 UTC source refresh; 5 soft WARN flags per §7),
+`notebooks/dq_checks.py` writes `ops.dq_results` + `ops.alerts` and exits
+nonzero on hard FAIL; `docs/runbook.md` covers replay/rollback/alerting.
 
 Acceptance:
 - A deliberately bad record lands in quarantine, DQ reports it, and Gold

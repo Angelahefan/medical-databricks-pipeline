@@ -103,10 +103,11 @@ tests/unit/                       pytest unit tests (no Spark, no network)
   six bridges (conditions 1,111,081; interventions 1,023,586; sponsors
   980,585; facilities 3,495,031; outcomes 3,465,906; adverse_events
   3,452,217).
-- **Step 5 — Gold: code ready (2026-12-14)**
-  (`notebooks/gold_trials.py`), awaiting first run in the workspace.
-- Steps 6–7 (DQ/monitoring, deployment): see
-  `docs/plans/implementation-plan.md`.
+- **Step 5 — Gold: done (2026-12-14).** fact_trials 615,845, status sum
+  reconciles; median results reporting lag 477 days (46,206 trials).
+- **Step 6 — DQ/monitoring: code ready (2026-12-14)**
+  (`notebooks/dq_checks.py`, `docs/runbook.md`), awaiting first run.
+- Step 7 (deployment): see `docs/plans/implementation-plan.md`.
 
 ## Run ingestion manually (Step 2 validation)
 
