@@ -18,5 +18,5 @@ targets:
     default: true
     workspace:
       # TODO: replace with the real dbw-ct-dev host before first deploy.
-      host: https://adb-REPLACE-ME.azuredatabricks.net
+      host: https://adb-7405606965238758.18.azuredatabricks.net
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
