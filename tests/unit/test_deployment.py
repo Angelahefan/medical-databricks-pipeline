@@ -24,8 +24,8 @@ def test_bundle_dev_target_and_include() -> None:
     dev = bundle["targets"]["dev"]
     assert dev["mode"] == "development"
     assert dev["default"] is True
-    # Host stays a placeholder until Angela fills in the real one.
-    assert "REPLACE-ME" in dev["workspace"]["host"]
+    # Real Azure workspace host filled in 2026-12-15 for bundle deploy.
+    assert dev["workspace"]["host"].endswith(".azuredatabricks.net")
 
 
 def test_schedule_quartz_tue_sat_sydney() -> None:
