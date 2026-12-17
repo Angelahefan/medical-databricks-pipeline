@@ -74,6 +74,9 @@ def test_check_definitions_cover_architecture_rules():
         "enrollment_null_or_zero",
         "completed_no_results",
         "failed_runs_24h",
+        "silver_brief_summary_missing",
+        "silver_age_range_invalid",
+        "silver_sex_unknown",
     } == ids
     # Every count-based check has SQL; freshness is pure logic.
     assert set(check_queries("ct_dev")) == ids - {"watermark_freshness"}
@@ -85,3 +88,17 @@ def test_dq_ddl_tables():
     assert "ct_dev.ops.alerts" in ddl
     for column in ("check_id", "dataset", "status", "checked_at", "observed_value"):
         assert column in ddl
+
+
+def test_ai_column_checks_are_warn_only():
+    # AI-search DQ must never stop the daily run / Gold gate.
+    for check_id in (
+        "silver_brief_summary_missing",
+        "silver_age_range_invalid",
+        "silver_sex_unknown",
+    ):
+        check = next(c for c in CHECKS if c.check_id == check_id)
+        assert check.severity == "soft"
+        assert evaluate_count_check(check, 100).status == "WARN"
+        assert gate_passes([evaluate_count_check(check, 100)])
+        assert check_id in check_queries("ct_dev")

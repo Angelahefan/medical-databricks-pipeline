@@ -127,6 +127,27 @@ CHECKS: tuple[DqCheck, ...] = (
         "flagged, not rejected",
     ),
     DqCheck(
+        "silver_brief_summary_missing",
+        "silver.studies",
+        "soft",
+        "brief_summary NULL (AI search text; flagged, not rejected)",
+        "flagged, not rejected",
+    ),
+    DqCheck(
+        "silver_age_range_invalid",
+        "silver.studies",
+        "soft",
+        "min_age_years > max_age_years or age outside 0-150 years (AI filter)",
+        "flagged, not rejected",
+    ),
+    DqCheck(
+        "silver_sex_unknown",
+        "silver.studies",
+        "soft",
+        "sex outside ALL/FEMALE/MALE when present (AI filter)",
+        "flagged, not rejected",
+    ),
+    DqCheck(
         "failed_runs_24h",
         "ops.pipeline_runs",
         "soft",
@@ -332,6 +353,19 @@ def check_queries(catalog: str) -> dict[str, str]:
         "completed_no_results": f"""
             SELECT COUNT(*) FROM {c}.silver.studies
             WHERE overall_status = 'COMPLETED' AND NOT has_results""",
+        "silver_brief_summary_missing": f"""
+            SELECT COUNT(*) FROM {c}.silver.studies
+            WHERE brief_summary IS NULL""",
+        "silver_age_range_invalid": f"""
+            SELECT COUNT(*) FROM {c}.silver.studies
+            WHERE (min_age_years IS NOT NULL AND max_age_years IS NOT NULL
+                   AND min_age_years > max_age_years)
+               OR min_age_years < 0 OR min_age_years > 150
+               OR max_age_years < 0 OR max_age_years > 150""",
+        "silver_sex_unknown": f"""
+            SELECT COUNT(*) FROM {c}.silver.studies
+            WHERE sex IS NOT NULL
+              AND UPPER(sex) NOT IN ('ALL', 'FEMALE', 'MALE')""",
         "failed_runs_24h": f"""
             SELECT COUNT(*) FROM {c}.ops.pipeline_runs
             WHERE status = 'FAILED'

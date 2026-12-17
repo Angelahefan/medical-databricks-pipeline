@@ -31,6 +31,8 @@ in, so this module imports without Spark installed.
 
 from __future__ import annotations
 
+import re
+
 from clinical_trials.parse import is_valid_nct_id, parse_partial_date
 
 # ClinicalTrials.gov overallStatus enum (API v2). Anything else quarantines
@@ -80,6 +82,45 @@ def _text(value) -> str | None:
     if isinstance(value, str) and value.strip():
         return value.strip()
     return None
+
+
+# ClinicalTrials.gov eligibility ages look like "65 Years", "6 Months",
+# "N/A" (no limit). Convert to numeric years for age filtering in the
+# AI search layer; unknown formats become NULL and are counted.
+_AGE_RE = re.compile(
+    r"^(\d+(?:\.\d+)?)\s+(year|month|week|day|hour|minute)s?$", re.IGNORECASE
+)
+_AGE_DIVISORS = {
+    "year": 1.0,
+    "month": 12.0,
+    "week": 365.25 / 7,
+    "day": 365.25,
+    "hour": 365.25 * 24,
+    "minute": 365.25 * 24 * 60,
+}
+
+
+def parse_age_years(value) -> float | None:
+    """Eligibility age string -> years as float; None if absent/N/A/unknown."""
+    text = _text(value)
+    if text is None or text.upper() == "N/A":
+        return None
+    match = _AGE_RE.match(text)
+    if not match:
+        return None
+    return float(match.group(1)) / _AGE_DIVISORS[match.group(2).lower()]
+
+
+def age_format_unknown(value) -> bool:
+    """True when an age value is present but not a recognised format.
+
+    Absent values and "N/A" (no limit) are not unknown. Mirrors the
+    unknown-age counts in run_silver.
+    """
+    text = _text(value)
+    if text is None or text.upper() == "N/A":
+        return False
+    return _AGE_RE.match(text) is None
 
 
 def quarantine_reason(nct_id: str | None, overall_status: str | None) -> str | None:
@@ -132,6 +173,8 @@ def flatten_study(study: dict) -> dict:
         study, "lastUpdatePostDateStruct"
     )
     enrollment = enrollment_info.get("count")
+    description = protocol.get("descriptionModule") or {}
+    eligibility = protocol.get("eligibilityModule") or {}
     return {
         "nct_id": _text(identification.get("nctId")),
         "brief_title": _text(identification.get("briefTitle")),
@@ -154,6 +197,10 @@ def flatten_study(study: dict) -> dict:
         "last_update_post_date": update_date,
         "last_update_post_date_precision": update_precision,
         "has_results": isinstance(study.get("resultsSection"), dict),
+        "brief_summary": _text(description.get("briefSummary")),
+        "min_age_years": parse_age_years(eligibility.get("minimumAge")),
+        "max_age_years": parse_age_years(eligibility.get("maximumAge")),
+        "sex": _text(eligibility.get("sex")),
     }
 
 
@@ -280,6 +327,10 @@ STUDIES_COLUMNS = (
     "last_update_post_date",
     "last_update_post_date_precision",
     "has_results",
+    "brief_summary",
+    "min_age_years",
+    "max_age_years",
+    "sex",
     "bronze_ingested_at",
     "silver_updated_at",
 )
@@ -312,6 +363,10 @@ CREATE TABLE IF NOT EXISTS {prefix}.studies (
     last_update_post_date DATE,
     last_update_post_date_precision STRING,
     has_results BOOLEAN,
+    brief_summary STRING,
+    min_age_years DOUBLE,
+    max_age_years DOUBLE,
+    sex STRING,
     bronze_ingested_at TIMESTAMP,
     silver_updated_at TIMESTAMP
 )
@@ -380,6 +435,25 @@ COMMENT 'Serious and other adverse events from resultsSection; event_type is ser
     ]
 
 
+def silver_migration_ddl(catalog: str, schema: str = "silver") -> list[str]:
+    """ALTER TABLE for columns added after silver.studies already existed.
+
+    CREATE TABLE IF NOT EXISTS does not add columns to an existing table,
+    so AI-search columns (2026-12-17) are added idempotently here.
+    """
+    return [
+        f"""
+ALTER TABLE {catalog}.{schema}.studies
+ADD COLUMNS IF NOT EXISTS (
+    brief_summary STRING,
+    min_age_years DOUBLE,
+    max_age_years DOUBLE,
+    sex STRING
+)
+""".strip()
+    ]
+
+
 def quarantine_ddl(catalog: str, schema: str = "ops") -> str:
     return f"""
 CREATE TABLE IF NOT EXISTS {catalog}.{schema}.quarantine (
@@ -399,6 +473,8 @@ COMMENT 'Rows rejected by Silver DQ with a reason; current bad set, overwritten 
 def ensure_silver_tables(spark, catalog: str, schema: str = "silver") -> None:
     for statement in silver_ddl(catalog, schema):
         spark.sql(statement)
+    for statement in silver_migration_ddl(catalog, schema):
+        spark.sql(statement)
     spark.sql(quarantine_ddl(catalog))
 
 
@@ -409,6 +485,34 @@ def ensure_silver_tables(spark, catalog: str, schema: str = "silver") -> None:
 
 def _json_text(path: str) -> str:
     return f"NULLIF(TRIM(get_json_object(raw_json, '{path}')), '')"
+
+
+def _age_years_sql(raw_expr: str) -> str:
+    """Eligibility age string -> numeric years SQL (mirrors parse_age_years).
+
+    Unknown formats and "N/A" yield NULL; run_silver counts unknowns.
+    """
+    lowered = f"LOWER(TRIM({raw_expr}))"
+    pattern = r"'^([0-9]+(\.[0-9]+)?)[[:space:]]+(year|month|week|day|hour|minute)s?$'"
+    amount = f"try_cast(regexp_extract({lowered}, {pattern}, 1) AS DOUBLE)"
+    unit = f"regexp_extract({lowered}, {pattern}, 3)"
+    return f"""CASE {unit}
+            WHEN 'year' THEN {amount}
+            WHEN 'month' THEN {amount} / 12.0
+            WHEN 'week' THEN {amount} / (365.25 / 7)
+            WHEN 'day' THEN {amount} / 365.25
+            WHEN 'hour' THEN {amount} / (365.25 * 24)
+            WHEN 'minute' THEN {amount} / (365.25 * 24 * 60)
+        END"""
+
+
+def _age_unknown_sql(raw_expr: str) -> str:
+    """1 when an age value is present but unparseable (mirrors age_format_unknown)."""
+    pattern = r"'^[0-9]+(\.[0-9]+)?[[:space:]]+(year|month|week|day|hour|minute)s?$'"
+    return (
+        f"CASE WHEN {raw_expr} IS NOT NULL AND UPPER(TRIM({raw_expr})) <> 'N/A' "
+        f"AND LOWER(TRIM({raw_expr})) NOT RLIKE {pattern} THEN 1 ELSE 0 END"
+    )
 
 
 def _date_columns(raw_expr: str, name: str) -> str:
@@ -514,6 +618,12 @@ SELECT
     {results},
     {updated},
     get_json_object(raw_json, '$.resultsSection') IS NOT NULL AS has_results,
+    {_json_text(f"{base}.descriptionModule.briefSummary")} AS brief_summary,
+    {_age_years_sql(_json_text(f"{base}.eligibilityModule.minimumAge"))}
+        AS min_age_years,
+    {_age_years_sql(_json_text(f"{base}.eligibilityModule.maximumAge"))}
+        AS max_age_years,
+    {_json_text(f"{base}.eligibilityModule.sex")} AS sex,
     ingested_at AS bronze_ingested_at,
     current_timestamp() AS silver_updated_at
 FROM ct_silver_classified
@@ -725,6 +835,18 @@ WHEN NOT MATCHED THEN INSERT ({insert_columns})
 """.strip()
     )
 
+    age_counts = spark.sql(
+        f"""
+SELECT
+    SUM({_age_unknown_sql(_json_text('$.protocolSection.eligibilityModule.minimumAge'))})
+        AS unknown_min_age,
+    SUM({_age_unknown_sql(_json_text('$.protocolSection.eligibilityModule.maximumAge'))})
+        AS unknown_max_age
+FROM ct_silver_classified
+WHERE quarantine_reason IS NULL
+""".strip()
+    ).collect()[0]
+
     bridge_counts = {}
     for table, statement in _bridge_sql(catalog, schema).items():
         spark.sql(statement)
@@ -742,4 +864,51 @@ WHEN NOT MATCHED THEN INSERT ({insert_columns})
         "quarantined_rows": quarantined_rows,
         "studies_rows": studies_rows,
         "bridge_counts": bridge_counts,
+        "unknown_min_age_rows": int(age_counts[0] or 0),
+        "unknown_max_age_rows": int(age_counts[1] or 0),
+    }
+
+
+def backfill_ai_columns(spark, catalog: str, schema: str = "silver") -> dict:
+    """One-off fill of brief_summary/min/max age/sex for existing rows.
+
+    Normally unnecessary: run_silver MERGEs the full deduped Bronze set
+    every run, so the next daily run fills old rows. Use this only to
+    populate the new columns without a full Silver + bridge rebuild.
+    Idempotent; returns filled-row counts.
+    """
+    ensure_silver_tables(spark, catalog, schema)
+    spark.sql(_deduped_view_sql(catalog))
+    spark.sql(_classified_view_sql())
+    spark.sql(_studies_source_sql())
+    spark.sql(
+        f"""
+UPDATE {catalog}.{schema}.studies AS target
+SET brief_summary = source.brief_summary,
+    min_age_years = source.min_age_years,
+    max_age_years = source.max_age_years,
+    sex = source.sex
+FROM ct_silver_studies_source AS source
+WHERE target.nct_id = source.nct_id
+""".strip()
+    )
+    row = spark.sql(
+        f"""
+SELECT COUNT(*) AS studies_rows,
+       SUM(CASE WHEN brief_summary IS NOT NULL THEN 1 ELSE 0 END)
+           AS brief_summary_filled,
+       SUM(CASE WHEN min_age_years IS NOT NULL THEN 1 ELSE 0 END)
+           AS min_age_filled,
+       SUM(CASE WHEN max_age_years IS NOT NULL THEN 1 ELSE 0 END)
+           AS max_age_filled,
+       SUM(CASE WHEN sex IS NOT NULL THEN 1 ELSE 0 END) AS sex_filled
+FROM {catalog}.{schema}.studies
+""".strip()
+    ).collect()[0]
+    return {
+        "studies_rows": int(row[0]),
+        "brief_summary_filled": int(row[1] or 0),
+        "min_age_filled": int(row[2] or 0),
+        "max_age_filled": int(row[3] or 0),
+        "sex_filled": int(row[4] or 0),
     }

@@ -4,12 +4,16 @@ from datetime import date
 
 from clinical_trials.silver import (
     BRIDGE_TABLES,
+    STUDIES_COLUMNS,
+    age_format_unknown,
     bridge_rows,
     flatten_study,
+    parse_age_years,
     pick_latest,
     quarantine_ddl,
     quarantine_reason,
     silver_ddl,
+    silver_migration_ddl,
 )
 
 STUDY = {
@@ -30,6 +34,14 @@ STUDY = {
             "studyType": "INTERVENTIONAL",
             "phases": ["PHASE2", "PHASE3"],
             "enrollmentInfo": {"count": 240, "type": "ACTUAL"},
+        },
+        "descriptionModule": {
+            "briefSummary": "This study tests Example Drug in adults with asthma."
+        },
+        "eligibilityModule": {
+            "minimumAge": "18 Years",
+            "maximumAge": "65 Years",
+            "sex": "ALL",
         },
         "conditionsModule": {"conditions": ["Asthma", "Bronchial Diseases"]},
         "armsInterventionsModule": {
@@ -183,3 +195,62 @@ def test_ddl_covers_studies_bridges_quarantine():
         assert f"ct_dev.silver.{table}" in joined
     assert "ct_dev.ops.quarantine" in quarantine_ddl("ct_dev")
     assert "reason STRING" in quarantine_ddl("ct_dev")
+
+
+def test_flatten_study_ai_columns():
+    row = flatten_study(STUDY)
+    assert row["brief_summary"] == "This study tests Example Drug in adults with asthma."
+    assert row["min_age_years"] == 18.0
+    assert row["max_age_years"] == 65.0
+    assert row["sex"] == "ALL"
+    # New columns are in the MERGE column list, so old rows fill on rerun.
+    for column in ("brief_summary", "min_age_years", "max_age_years", "sex"):
+        assert column in STUDIES_COLUMNS
+
+
+def test_flatten_study_ai_columns_missing():
+    row = flatten_study({"protocolSection": {"identificationModule": {"nctId": "NCT00000001"}}})
+    assert row["brief_summary"] is None
+    assert row["min_age_years"] is None
+    assert row["max_age_years"] is None
+    assert row["sex"] is None
+
+
+def test_parse_age_years_all_units():
+    assert parse_age_years("65 Years") == 65.0
+    assert parse_age_years("1 Year") == 1.0
+    assert parse_age_years("6 Months") == 0.5
+    assert parse_age_years("1 Month") == 1 / 12
+    assert abs(parse_age_years("2 Weeks") - 14 / 365.25) < 1e-9
+    assert abs(parse_age_years("10 Days") - 10 / 365.25) < 1e-9
+    assert abs(parse_age_years("12 Hours") - 12 / (365.25 * 24)) < 1e-12
+    assert abs(parse_age_years("30 Minutes") - 30 / (365.25 * 24 * 60)) < 1e-12
+    assert parse_age_years(" 18 years ") == 18.0
+
+
+def test_parse_age_years_absent_and_unknown():
+    assert parse_age_years(None) is None
+    assert parse_age_years("") is None
+    assert parse_age_years("N/A") is None
+    assert parse_age_years("adult") is None
+    assert parse_age_years("65") is None
+    assert age_format_unknown(None) is False
+    assert age_format_unknown("N/A") is False
+    assert age_format_unknown("65 Years") is False
+    assert age_format_unknown("adult") is True
+    assert age_format_unknown("65") is True
+
+
+def test_migration_ddl_adds_ai_columns_idempotently():
+    statements = silver_migration_ddl("ct_dev")
+    assert len(statements) == 1
+    sql = statements[0]
+    assert "ALTER TABLE ct_dev.silver.studies" in sql
+    assert "ADD COLUMNS IF NOT EXISTS" in sql
+    for column in ("brief_summary STRING", "min_age_years DOUBLE",
+                   "max_age_years DOUBLE", "sex STRING"):
+        assert column in sql
+    # Fresh-table DDL carries the columns too.
+    studies_ddl = silver_ddl("ct_dev")[0]
+    for column in ("brief_summary", "min_age_years", "max_age_years", "sex"):
+        assert column in studies_ddl
