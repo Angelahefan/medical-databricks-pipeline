@@ -115,3 +115,23 @@ def test_answer_routing_count_refuse_search() -> None:
     bad = answer_question(df, "x", lambda p: next(bad_calls),
                           lambda q: [1.0, 0.0], "2026-12-18")
     assert "discarded" in bad["text"]
+
+
+def test_validate_all_known_statuses_and_bool_age():
+    from search import ParseError, validate_parsed
+    for status in ("UNKNOWN", "WITHHELD", "ENROLLING_BY_INVITATION"):
+        assert validate_parsed({"intent": "count", "overall_status": status})[
+            "overall_status"] == status
+    try:
+        validate_parsed({"intent": "search", "age": True})
+        raise AssertionError("bool age accepted")
+    except ParseError:
+        pass
+
+
+def test_cosine_skips_null_embeddings():
+    from search import cosine_top_k
+    df = _df()
+    df.loc[0, "embedding"] = None
+    hits = cosine_top_k(df, [1.0, 0.0])
+    assert "NCT00000001" not in list(hits["nct_id"])

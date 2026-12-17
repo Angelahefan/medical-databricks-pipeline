@@ -25,9 +25,13 @@ ALLOWED = {
     "intent": {"count", "search", "refuse"},
     "cohort": {"diabetes", "alzheimer", None},
     "phase": {"PHASE1", "PHASE2", "PHASE3", "PHASE4", "EARLY_PHASE1", "NA", None},
+    # Full ClinicalTrials.gov enum, matching silver KNOWN_OVERALL_STATUSES.
     "overall_status": {
-        "RECRUITING", "NOT_YET_RECRUITING", "ACTIVE_NOT_RECRUITING",
-        "COMPLETED", "TERMINATED", "WITHDRAWN", "SUSPENDED", None,
+        "ACTIVE_NOT_RECRUITING", "APPROVED_FOR_MARKETING", "AVAILABLE",
+        "COMPLETED", "ENROLLING_BY_INVITATION", "INVESTIGATIONAL",
+        "NO_LONGER_AVAILABLE", "NOT_YET_RECRUITING", "RECRUITING",
+        "SUSPENDED", "TEMPORARILY_NOT_AVAILABLE", "TERMINATED",
+        "UNKNOWN", "WITHDRAWN", "WITHHELD", None,
     },
     "sex": {"ALL", "FEMALE", "MALE", None},
 }
@@ -76,7 +80,10 @@ def validate_parsed(raw: dict) -> dict:
         raise ParseError("invalid country")
     parsed["country"] = country
     age = raw.get("age")
-    if age is not None and not (isinstance(age, (int, float)) and 0 <= age <= 120):
+    if age is not None and (
+        isinstance(age, bool)
+        or not (isinstance(age, (int, float)) and 0 <= age <= 120)
+    ):
         raise ParseError("invalid age")
     parsed["age"] = age
     return parsed
@@ -125,6 +132,7 @@ def count_trials(df: pd.DataFrame, parsed: dict) -> int:
 
 
 def cosine_top_k(df: pd.DataFrame, query_embedding, k: int = TOP_K) -> pd.DataFrame:
+    df = df[df["embedding"].notna()]
     if df.empty:
         return df
     matrix = np.stack(df["embedding"].apply(lambda e: np.asarray(e, dtype=float)))
@@ -155,12 +163,15 @@ def check_citations(answer: str, retrieved_ids: set[str]) -> bool:
 def answer_question(df: pd.DataFrame, question: str, llm, embed,
                     snapshot_date: str) -> dict:
     """Full path. Returns {kind, text, retrieved_ids, snapshot_date}."""
-    try:
-        parsed = parse_question(question, llm)
-    except ParseError:
-        return {"kind": "rephrase", "snapshot_date": snapshot_date,
-                "text": "I couldn't parse that question. Please rephrase it.",
-                "retrieved_ids": []}
+    if NCT_RE.search(question):
+        parsed = {"intent": "search"}
+    else:
+        try:
+            parsed = parse_question(question, llm)
+        except ParseError:
+            return {"kind": "rephrase", "snapshot_date": snapshot_date,
+                    "text": "I couldn't parse that question. Please rephrase it.",
+                    "retrieved_ids": []}
     if parsed["intent"] == "refuse":
         return {"kind": "refuse", "snapshot_date": snapshot_date,
                 "text": "I only cover diabetes (including prediabetes) and "

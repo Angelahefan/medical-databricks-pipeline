@@ -238,6 +238,7 @@ SELECT st.*
 FROM trial_search_staging st
 LEFT JOIN {catalog}.{schema}.trial_search ts ON ts.nct_id = st.nct_id
 WHERE ts.nct_id IS NULL OR ts.content_hash <> st.content_hash
+   OR ts.embedding IS NULL
 """.strip()
 
 

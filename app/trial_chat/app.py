@@ -22,6 +22,17 @@ SNAPSHOT_PATH = os.environ.get(
 )
 
 
+def _auth_headers() -> dict:
+    # Databricks Apps inject OAuth client credentials for the app
+    # service principal, not a PAT; the SDK exchanges them. Locally,
+    # DATABRICKS_TOKEN still works as a fallback.
+    if os.environ.get("DATABRICKS_TOKEN"):
+        return {"Authorization": f"Bearer {os.environ['DATABRICKS_TOKEN']}"}
+    from databricks.sdk import WorkspaceClient
+
+    return WorkspaceClient().config.authenticate()
+
+
 def _endpoint(model: str, payload: dict) -> dict:
     host = os.environ["DATABRICKS_HOST"].rstrip("/")
     if not host.startswith("http"):
@@ -29,10 +40,7 @@ def _endpoint(model: str, payload: dict) -> dict:
     request = urllib.request.Request(
         f"{host}/serving-endpoints/{model}/invocations",
         data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {os.environ['DATABRICKS_TOKEN']}",
-            "Content-Type": "application/json",
-        },
+        headers={**_auth_headers(), "Content-Type": "application/json"},
     )
     with urllib.request.urlopen(request, timeout=120) as response:
         return json.loads(response.read())
