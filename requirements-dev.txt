@@ -1,3 +1,5 @@
 pytest
 ruff
 pyyaml
+pandas
+numpy

@@ -66,3 +66,15 @@ resources:
             notebook_path: ../notebooks/dq_checks.py
             base_parameters:
               catalog: ct_dev
+        - task_key: embed_trials
+          depends_on:
+            - task_key: dq_checks
+          # AI search embeddings (MVP Step 2): only after DQ passes, so
+          # the cohort never embeds from a failing batch. Idempotent —
+          # content_hash means a rerun embeds 0 unchanged rows — but no
+          # auto-retry: ai_query failures should surface, not repeat.
+          max_retries: 0
+          notebook_task:
+            notebook_path: ../notebooks/embed_trials.py
+            base_parameters:
+              catalog: ct_dev

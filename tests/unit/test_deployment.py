@@ -48,6 +48,7 @@ def test_task_chain_order_and_dependencies() -> None:
         "silver_studies",
         "gold_trials",
         "dq_checks",
+        "embed_trials",
     ]
     assert "depends_on" not in tasks[0]
     for previous, task in zip(tasks, tasks[1:], strict=False):
@@ -66,7 +67,7 @@ def test_parameters_match_notebook_widgets() -> None:
     tasks = {t["task_key"]: t for t in _job()["tasks"]}
     ingest = tasks["ingest_bronze"]["notebook_task"]["base_parameters"]
     assert ingest == {"catalog": "ct_dev", "mode": "incremental", "page_size": "1000"}
-    for key in ("silver_studies", "gold_trials", "dq_checks"):
+    for key in ("silver_studies", "gold_trials", "dq_checks", "embed_trials"):
         params = tasks[key]["notebook_task"]["base_parameters"]
         assert params == {"catalog": "ct_dev"}
 
