@@ -179,10 +179,8 @@ def answer_question(df: pd.DataFrame, question: str, llm, embed,
                 "retrieved_ids": []}
     if parsed["intent"] == "count":
         n = count_trials(df, parsed)
-        filters = {k: v for k, v in parsed.items()
-                   if k != "intent" and v is not None}
         return {"kind": "count", "snapshot_date": snapshot_date,
-                "text": f"{n} trials match {filters} "
+                "text": f"There are {n} matching trials "
                         f"(data snapshot {snapshot_date}).",
                 "retrieved_ids": []}
     hits = search_trials(df, parsed, question, embed)
