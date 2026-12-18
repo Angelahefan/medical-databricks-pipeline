@@ -8,6 +8,7 @@ warehouse and no vector endpoint.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import urllib.request
@@ -68,7 +69,17 @@ def embed(text: str) -> list[float]:
 
 @st.cache_data
 def load_snapshot() -> tuple[pd.DataFrame, str]:
-    df = pd.read_parquet(SNAPSHOT_PATH)
+    if os.path.exists(SNAPSHOT_PATH):
+        df = pd.read_parquet(SNAPSHOT_PATH)
+    else:
+        # Databricks Apps do not mount /Volumes as a local filesystem,
+        # so pd.read_parquet("/Volumes/...") raises FileNotFoundError
+        # even with READ VOLUME granted. Download via the Files API
+        # (app service principal identity) and read from memory.
+        from databricks.sdk import WorkspaceClient
+
+        response = WorkspaceClient().files.download(SNAPSHOT_PATH)
+        df = pd.read_parquet(io.BytesIO(response.contents.read()))
     snapshot_date = str(df["snapshot_date"].iloc[0]) if len(df) else "unknown"
     return df, snapshot_date
 
