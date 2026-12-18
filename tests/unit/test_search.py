@@ -95,7 +95,7 @@ def test_answer_routing_count_refuse_search() -> None:
         df, "how many diabetes?",
         _llm_returning({"intent": "count", "cohort": "diabetes"}),
         lambda q: [1.0, 0.0], "2026-12-18")
-    assert count["kind"] == "count" and count["text"].startswith("2 trials")
+    assert count["kind"] == "count" and count["text"].startswith("There are 2 matching trials")
 
     refuse = answer_question(
         df, "hypertension?",
