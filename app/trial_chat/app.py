@@ -78,8 +78,15 @@ def load_snapshot() -> tuple[pd.DataFrame, str]:
         # (app service principal identity) and read from memory.
         from databricks.sdk import WorkspaceClient
 
-        response = WorkspaceClient().files.download(SNAPSHOT_PATH)
-        df = pd.read_parquet(io.BytesIO(response.contents.read()))
+        client = WorkspaceClient()
+        # Spark writes a Parquet dataset directory, not one file:
+        # download each part file and concat.
+        frames = []
+        for entry in client.files.list_directory_contents(SNAPSHOT_PATH):
+            if entry.path.endswith(".parquet"):
+                data = client.files.download(entry.path).contents.read()
+                frames.append(pd.read_parquet(io.BytesIO(data)))
+        df = pd.concat(frames, ignore_index=True)
     snapshot_date = str(df["snapshot_date"].iloc[0]) if len(df) else "unknown"
     return df, snapshot_date
 
