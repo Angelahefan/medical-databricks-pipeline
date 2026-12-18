@@ -180,8 +180,7 @@ def answer_question(df: pd.DataFrame, question: str, llm, embed,
     if parsed["intent"] == "count":
         n = count_trials(df, parsed)
         return {"kind": "count", "snapshot_date": snapshot_date,
-                "text": f"There are {n} matching trials "
-                        f"(data snapshot {snapshot_date}).",
+                "text": f"There are {n} matching trials.",
                 "retrieved_ids": []}
     hits = search_trials(df, parsed, question, embed)
     if hits.empty:
@@ -201,5 +200,5 @@ def answer_question(df: pd.DataFrame, question: str, llm, embed,
                         + ", ".join(ids),
                 "retrieved_ids": ids}
     return {"kind": "search", "snapshot_date": snapshot_date,
-            "text": answer + f"\n\n(Data snapshot {snapshot_date}.)",
+            "text": answer,
             "retrieved_ids": ids}
