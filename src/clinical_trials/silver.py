@@ -435,23 +435,28 @@ COMMENT 'Serious and other adverse events from resultsSection; event_type is ser
     ]
 
 
-def silver_migration_ddl(catalog: str, schema: str = "silver") -> list[str]:
+AI_COLUMNS = {
+    "brief_summary": "STRING",
+    "min_age_years": "DOUBLE",
+    "max_age_years": "DOUBLE",
+    "sex": "STRING",
+}
+
+
+def silver_migration_ddl(
+    catalog: str, schema: str = "silver", existing: set | None = None
+) -> list[str]:
     """ALTER TABLE for columns added after silver.studies already existed.
 
-    CREATE TABLE IF NOT EXISTS does not add columns to an existing table,
-    so AI-search columns (2026-12-17) are added idempotently here.
+    Serverless Spark SQL does not support ADD COLUMNS IF NOT EXISTS
+    (PARSE_SYNTAX_ERROR 2026-12-18), so callers pass existing columns and
+    only missing ones are added.
     """
-    return [
-        f"""
-ALTER TABLE {catalog}.{schema}.studies
-ADD COLUMNS IF NOT EXISTS (
-    brief_summary STRING,
-    min_age_years DOUBLE,
-    max_age_years DOUBLE,
-    sex STRING
-)
-""".strip()
-    ]
+    missing = {k: v for k, v in AI_COLUMNS.items() if existing is None or k not in existing}
+    if not missing:
+        return []
+    cols = ",\n    ".join(f"{k} {v}" for k, v in missing.items())
+    return [f"ALTER TABLE {catalog}.{schema}.studies\nADD COLUMNS (\n    {cols}\n)"]
 
 
 def quarantine_ddl(catalog: str, schema: str = "ops") -> str:
@@ -473,7 +478,8 @@ COMMENT 'Rows rejected by Silver DQ with a reason; current bad set, overwritten 
 def ensure_silver_tables(spark, catalog: str, schema: str = "silver") -> None:
     for statement in silver_ddl(catalog, schema):
         spark.sql(statement)
-    for statement in silver_migration_ddl(catalog, schema):
+    existing = set(spark.table(f"{catalog}.{schema}.studies").columns)
+    for statement in silver_migration_ddl(catalog, schema, existing):
         spark.sql(statement)
     spark.sql(quarantine_ddl(catalog))
 

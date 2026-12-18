@@ -246,7 +246,10 @@ def test_migration_ddl_adds_ai_columns_idempotently():
     assert len(statements) == 1
     sql = statements[0]
     assert "ALTER TABLE ct_dev.silver.studies" in sql
-    assert "ADD COLUMNS IF NOT EXISTS" in sql
+    assert "ADD COLUMNS (" in sql
+    assert "IF NOT EXISTS" not in sql
+    all_ai = {"brief_summary", "min_age_years", "max_age_years", "sex"}
+    assert silver_migration_ddl("ct_dev", existing=all_ai) == []
     for column in ("brief_summary STRING", "min_age_years DOUBLE",
                    "max_age_years DOUBLE", "sex STRING"):
         assert column in sql
