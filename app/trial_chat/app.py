@@ -91,21 +91,50 @@ def load_snapshot() -> tuple[pd.DataFrame, str]:
     return df, snapshot_date
 
 
+EXAMPLE_QUESTIONS = [
+    "How many recruiting diabetes trials are there?",
+    "How many Alzheimer's trials in Australia?",
+    "How many phase 2 diabetes trials?",
+    "Find phase 2 type 2 diabetes trials using metformin",
+    "Alzheimer's trials for patients aged 70",
+    "Recruiting prediabetes trials",
+    "Diabetes trials for women only",
+    "How many completed Alzheimer's trials in the United States?",
+    "Trials of insulin pumps for type 1 diabetes",
+    "What are the best treatments for hypertension?",
+]
+
+
 def main() -> None:
-    st.title("Clinical trial search")
-    st.caption(
-        "Diabetes (including prediabetes) and Alzheimer's trials only. "
-        "Trial listings, not medical advice."
+    st.title("Clinical Trials Explorer")
+    st.write(
+        "Ask questions about diabetes (including prediabetes) and "
+        "Alzheimer's clinical trials from ClinicalTrials.gov. "
+        "Answers cite trial NCT IDs. Trial listings only, "
+        "not medical advice."
     )
     df, snapshot_date = load_snapshot()
-    st.caption(f"{len(df)} trials, data snapshot {snapshot_date}.")
-    question = st.text_input("Ask about trials")
+    st.caption(f"Searching {len(df):,} indexed trials.")
+    st.write(
+        "Type your own question, or click an example below. "
+        "You can ask for counts, or search by condition, drug, "
+        "phase, status, country, age or sex."
+    )
+    question = st.text_input(
+        "Ask about trials",
+        value=st.session_state.get("question", ""),
+        key="question_input",
+    )
+    cols = st.columns(2)
+    for i, example in enumerate(EXAMPLE_QUESTIONS):
+        if cols[i % 2].button(example, key=f"example_{i}"):
+            st.session_state["question"] = example
+            st.rerun()
     if st.button("Ask") and question.strip():
         print(f"question: {question}")  # app stdout log (MVP)
         result = answer_question(df, question, llm, embed, snapshot_date)
         print(f"kind={result['kind']} ids={result['retrieved_ids']}")
         st.write(result["text"])
-
 
 if __name__ == "__main__":
     main()
