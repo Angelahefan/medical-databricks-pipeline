@@ -120,16 +120,14 @@ def main() -> None:
         "You can ask for counts, or search by condition, drug, "
         "phase, status, country, age or sex."
     )
-    question = st.text_input(
-        "Ask about trials",
-        value=st.session_state.get("question", ""),
-        key="question_input",
-    )
+    question = st.text_input("Ask about trials", key="question_input")
     cols = st.columns(2)
     for i, example in enumerate(EXAMPLE_QUESTIONS):
-        if cols[i % 2].button(example, key=f"example_{i}"):
-            st.session_state["question"] = example
-            st.rerun()
+        cols[i % 2].button(
+            example, key=f"example_{i}",
+            on_click=lambda q=example: st.session_state.update(
+                question_input=q),
+        )
     if st.button("Ask") and question.strip():
         print(f"question: {question}")  # app stdout log (MVP)
         result = answer_question(df, question, llm, embed, snapshot_date)
