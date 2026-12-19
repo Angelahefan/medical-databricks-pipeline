@@ -20,7 +20,7 @@ resources:
       schedule:
         quartz_cron_expression: "0 0 2 ? * TUE-SAT"
         timezone_id: Australia/Sydney
-        pause_status: UNPAUSED
+        pause_status: PAUSED
       # TODO: add Angela's email here (or in the Jobs UI) if failure
       # notifications are wanted; left empty on purpose.
       email_notifications: {}
